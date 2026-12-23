@@ -17,14 +17,10 @@ pub fn Header(engine: ChatEngine) -> impl IntoView {
     let sidebar_open = engine.sidebar_open;
     let session_saving = engine.session_saving;
     let messages = engine.messages;
+    let auth_menu_open = RwSignal::new(false);
+    let provider_menu_open = RwSignal::new(false);
 
     let engine_switch = engine.clone();
-    let on_provider_change = move |ev: web_sys::Event| {
-        let val = event_target_value(&ev);
-        if let Some(target) = ProviderId::from_slug(&val) {
-            engine_switch.switch_provider_manual(target);
-        }
-    };
 
     let engine_clear = engine.clone();
     let engine_save = engine.clone();
@@ -99,25 +95,87 @@ pub fn Header(engine: ChatEngine) -> impl IntoView {
 
                 // Controls: Provider Selector + Clear + Settings Drawer Trigger
                 <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
-                    <label class="sr-only" for="provider-select">"Active Provider"</label>
-                    <select
-                        id="provider-select"
-                        class="min-h-[44px] max-w-[140px] sm:max-w-[200px] rounded-lg border border-zinc-700 bg-zinc-900 px-2.5 text-xs sm:text-sm text-zinc-100 focus:outline-none focus:ring-2 focus:ring-indigo-500 disabled:opacity-50"
-                        prop:value=move || active_provider.get().as_slug()
-                        disabled=move || is_switching.get()
-                        on:change=on_provider_change
+                    <div
+                        class="relative"
+                        on:keydown=move |ev: web_sys::KeyboardEvent| {
+                            if ev.key() == "Escape" {
+                                provider_menu_open.set(false);
+                            }
+                        }
                     >
-                        {ProviderId::ALL
-                            .into_iter()
-                            .map(|p| {
-                                view! {
-                                    <option value=p.as_slug() selected=move || active_provider.get() == p>
-                                        {p.display_name()}
-                                    </option>
-                                }
-                            })
-                            .collect_view()}
-                    </select>
+                        <button
+                        type="button"
+                        title="Active provider"
+                        aria-label="Active provider"
+                        aria-haspopup="menu"
+                        aria-controls="provider-menu"
+                        aria-expanded=move || if provider_menu_open.get() { "true" } else { "false" }
+                        class="min-h-[44px] w-[108px] sm:w-[200px] inline-flex items-center justify-between gap-2 rounded-xl border border-zinc-700/80 bg-zinc-900/90 px-2.5 sm:px-3 text-[11px] sm:text-sm font-medium text-zinc-100 shadow-sm transition-colors hover:border-zinc-600 hover:bg-zinc-800/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/70 disabled:cursor-not-allowed disabled:opacity-50"
+                        disabled=move || is_switching.get()
+                        on:click=move |_| provider_menu_open.update(|open| *open = !*open)
+                    >
+                        <span class="hidden truncate sm:inline">
+                            {move || active_provider.get().display_name()}
+                        </span>
+                        <span class="truncate sm:hidden">
+                            {move || active_provider.get().short_name()}
+                        </span>
+                        <span aria-hidden="true" class="shrink-0 text-zinc-400">"⌄"</span>
+                    </button>
+                    <Show when=move || provider_menu_open.get()>
+                        <div
+                            id="provider-menu"
+                            role="menu"
+                            aria-label="Choose active provider"
+                            class="absolute left-0 right-auto top-full z-50 mt-2 w-72 max-w-[calc(100vw-1.5rem)] overflow-hidden rounded-2xl border border-zinc-700/80 bg-[#111115]/95 p-2 shadow-2xl ring-1 ring-white/5 backdrop-blur-xl sm:left-auto sm:right-0"
+                        >
+                            <div class="px-3 pb-2 pt-1.5">
+                                <div class="text-[11px] font-semibold uppercase tracking-[0.14em] text-zinc-500">
+                                    "AI provider"
+                                </div>
+                                <div class="mt-1 text-xs text-zinc-400">
+                                    "Choose the model service for this chat."
+                                </div>
+                            </div>
+                            <div class="space-y-1 border-t border-zinc-800/80 pt-2">
+                                {ProviderId::ALL
+                                    .into_iter()
+                                    .map(|provider| {
+                                        let name = provider.display_name();
+                                        let engine_switch = engine_switch.clone();
+                                        view! {
+                                            <button
+                                                type="button"
+                                                role="menuitemradio"
+                                                aria-checked=move || {
+                                                    if active_provider.get() == provider { "true" } else { "false" }
+                                                }
+                                                class=move || {
+                                                    if active_provider.get() == provider {
+                                                        "min-h-[44px] w-full inline-flex items-center justify-between gap-3 rounded-xl bg-indigo-500/15 px-3 text-left text-xs sm:text-sm font-medium text-indigo-100 ring-1 ring-inset ring-indigo-400/20 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400"
+                                                    } else {
+                                                        "min-h-[44px] w-full inline-flex items-center justify-between gap-3 rounded-xl px-3 text-left text-xs sm:text-sm font-medium text-zinc-300 transition-colors hover:bg-zinc-800/80 hover:text-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/70"
+                                                    }
+                                                }
+                                                on:click=move |_| {
+                                                    engine_switch.switch_provider_manual(provider);
+                                                    provider_menu_open.set(false);
+                                                }
+                                            >
+                                                <span class="truncate">{name}</span>
+                                                {if active_provider.get() == provider {
+                                                    view! { <span aria-hidden="true" class="text-indigo-300">"✓"</span> }.into_any()
+                                                } else {
+                                                    view! { <span class="w-3"></span> }.into_any()
+                                                }}
+                                            </button>
+                                        }
+                                    })
+                                    .collect_view()}
+                            </div>
+                        </div>
+                    </Show>
+                    </div>
 
                     <button
                         type="button"
@@ -142,73 +200,194 @@ pub fn Header(engine: ChatEngine) -> impl IntoView {
                     </button>
 
                     // Auth & Cloud Save Controls
-                    {move || {
-                        if let Some(user) = current_user.get() {
-                            let display = user
-                                .display_name
-                                .clone()
-                                .or_else(|| user.email.clone())
-                                .unwrap_or_else(|| String::from("User"));
-                            let initial = display.chars().next().unwrap_or('U').to_string();
-                            let photo = user.photo_url.clone();
-                            view! {
-                                <div class="flex items-center gap-1.5">
-                                    <button
-                                        type="button"
-                                        title="Save session to Firestore"
-                                        aria-label="Save session"
-                                        disabled=move || session_saving.get() || messages.get().is_empty()
-                                        class="hidden md:inline-flex min-h-[44px] items-center justify-center rounded-lg border border-indigo-500/40 bg-indigo-600/20 hover:bg-indigo-600/30 disabled:opacity-40 px-2.5 text-xs font-medium text-indigo-200 transition-colors"
-                                        on:click=move |_| on_save.run(())
-                                    >
-                                        {move || if session_saving.get() { "Saving..." } else { "Save" }}
-                                    </button>
-                                    {if let Some(url) = photo {
-                                        view! {
-                                            <img
-                                                src=url
-                                                alt=display.clone()
-                                                class="w-9 h-9 rounded-full border border-zinc-700 object-cover hidden sm:block"
-                                            />
-                                        }.into_any()
+                    <div class="flex items-center gap-1.5">
+                        <Show when=move || current_user.get().is_some()>
+                            <button
+                                type="button"
+                                title="Save session to Firestore"
+                                aria-label="Save session"
+                                disabled=move || session_saving.get() || messages.get().is_empty()
+                                class="hidden md:inline-flex min-h-[44px] items-center justify-center rounded-lg border border-indigo-500/40 bg-indigo-600/20 hover:bg-indigo-600/30 disabled:opacity-40 px-2.5 text-xs font-medium text-indigo-200 transition-colors"
+                                on:click=move |_| on_save.run(())
+                            >
+                                {move || if session_saving.get() { "Saving..." } else { "Save" }}
+                            </button>
+                        </Show>
+                        <div
+                            class="relative"
+                            on:keydown=move |ev: web_sys::KeyboardEvent| {
+                                if ev.key() == "Escape" {
+                                    auth_menu_open.set(false);
+                                }
+                            }
+                        >
+                            <button
+                                type="button"
+                                title="Account options"
+                                aria-label="Account options"
+                                aria-haspopup="menu"
+                                aria-controls="auth-menu"
+                                aria-expanded=move || if auth_menu_open.get() { "true" } else { "false" }
+                                class="min-h-[44px] min-w-[44px] max-w-[140px] sm:max-w-[180px] inline-flex items-center justify-center gap-2 rounded-xl border border-zinc-700/80 bg-zinc-900/90 px-2.5 sm:px-3 text-xs sm:text-sm font-medium text-zinc-200 shadow-sm transition-colors hover:border-zinc-600 hover:bg-zinc-800/90 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/70 active:scale-[0.98]"
+                                on:click=move |_| auth_menu_open.update(|open| *open = !*open)
+                            >
+                                {move || {
+                                    if let Some(user) = current_user.get() {
+                                        let display = user
+                                            .display_name
+                                            .or(user.email)
+                                            .unwrap_or_else(|| String::from("User"));
+                                        if let Some(photo) = user.photo_url {
+                                            view! {
+                                                <img
+                                                    src=photo
+                                                    alt=""
+                                                    class="h-6 w-6 shrink-0 rounded-full border border-zinc-700 object-cover"
+                                                />
+                                            }
+                                            .into_any()
+                                        } else {
+                                            let initial = display.chars().next().unwrap_or('U').to_string();
+                                            view! {
+                                                <span class="h-6 w-6 shrink-0 rounded-full bg-indigo-600/20 border border-indigo-500/40 inline-flex items-center justify-center text-[10px] font-semibold text-indigo-200">
+                                                    {initial}
+                                                </span>
+                                            }
+                                            .into_any()
+                                        }
                                     } else {
                                         view! {
-                                            <div
-                                                title=display.clone()
-                                                class="hidden sm:flex w-9 h-9 rounded-full bg-indigo-600/30 border border-indigo-500/40 items-center justify-center text-xs font-semibold text-indigo-200"
-                                            >
-                                                {initial}
-                                            </div>
-                                        }.into_any()
+                                            <span class="h-6 w-6 shrink-0 rounded-full bg-indigo-500/15 inline-flex items-center justify-center text-[11px] font-bold text-indigo-300">
+                                                "G"
+                                            </span>
+                                        }
+                                        .into_any()
+                                    }
+                                }}
+                                <span class="truncate">
+                                    {move || {
+                                        current_user
+                                            .get()
+                                            .map(|user| {
+                                                user.display_name
+                                                    .or(user.email)
+                                                    .unwrap_or_else(|| String::from("User"))
+                                            })
+                                            .unwrap_or_else(|| String::from("Guest"))
                                     }}
-                                    <button
-                                        type="button"
-                                        class="min-h-[44px] inline-flex items-center justify-center rounded-lg border border-zinc-700 bg-zinc-900 hover:bg-zinc-800 px-2.5 text-xs font-medium text-zinc-200 transition-colors"
-                                        on:click=move |_| on_signout.run(())
-                                    >
-                                        "Sign Out"
-                                    </button>
-                                </div>
-                            }.into_any()
-                        } else if firebase_enabled.get() {
-                            view! {
-                                <button
-                                    type="button"
-                                    class="min-h-[44px] inline-flex items-center justify-center rounded-lg bg-indigo-600 hover:bg-indigo-500 px-3 text-xs font-semibold text-white transition-colors"
-                                    on:click=move |_| on_signin.run(())
-                                >
-                                    <span class="hidden sm:inline">"Sign in with Google"</span>
-                                    <span class="sm:hidden">"Sign In"</span>
-                                </button>
-                            }.into_any()
-                        } else {
-                            view! {
-                                <span class="hidden md:inline-flex items-center rounded-lg border border-zinc-800 bg-zinc-900/70 px-2.5 py-1.5 text-[11px] text-zinc-400">
-                                    "Guest"
                                 </span>
-                            }.into_any()
-                        }
-                    }}
+                                <span aria-hidden="true">"▾"</span>
+                            </button>
+                            <Show when=move || auth_menu_open.get()>
+                                <div
+                                    id="auth-menu"
+                                    role="menu"
+                                    aria-label="Account menu"
+                                    class="absolute right-0 top-full z-50 mt-2 w-72 max-w-[calc(100vw-1.5rem)] overflow-hidden rounded-2xl border border-zinc-700/80 bg-[#111115]/95 shadow-2xl ring-1 ring-white/5 backdrop-blur-xl"
+                                >
+                                    {move || {
+                                        if let Some(user) = current_user.get() {
+                                            let account_name = user
+                                                .display_name
+                                                .or(user.email)
+                                                .unwrap_or_else(|| String::from("Signed-in user"));
+                                            view! {
+                                                <div class="flex items-center gap-3 border-b border-zinc-800/80 px-4 py-4">
+                                                    <div class="h-10 w-10 shrink-0 rounded-xl border border-indigo-500/30 bg-indigo-500/10 inline-flex items-center justify-center text-sm font-semibold text-indigo-200">
+                                                        {account_name.chars().next().unwrap_or('U').to_string()}
+                                                    </div>
+                                                    <div class="min-w-0 flex-1">
+                                                        <div class="text-sm font-semibold text-zinc-100 truncate">
+                                                            {account_name}
+                                                        </div>
+                                                        <div class="mt-1 inline-flex items-center gap-1.5 text-[11px] text-zinc-400">
+                                                            <span class="h-1.5 w-1.5 rounded-full bg-emerald-400"></span>
+                                                            "Google account"
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                                <div class="p-2">
+                                                <button
+                                                    type="button"
+                                                    role="menuitem"
+                                                    class="group w-full min-h-[52px] inline-flex items-center gap-3 rounded-xl px-3 text-left text-sm font-medium text-zinc-200 transition-colors hover:bg-zinc-800/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/70"
+                                                    on:click=move |_| {
+                                                        auth_menu_open.set(false);
+                                                        on_signout.run(());
+                                                    }
+                                                >
+                                                    <span class="h-8 w-8 inline-flex items-center justify-center rounded-lg border border-zinc-700 bg-zinc-800/80 text-zinc-300 transition-colors group-hover:border-rose-500/30 group-hover:bg-rose-500/10 group-hover:text-rose-300">
+                                                        <span aria-hidden="true">"↗"</span>
+                                                    </span>
+                                                    <span class="flex-1">
+                                                        <span class="block">"Sign out"</span>
+                                                        <span class="mt-0.5 block text-[11px] font-normal text-zinc-500">
+                                                            "End this account session"
+                                                        </span>
+                                                    </span>
+                                                </button>
+                                                </div>
+                                            }
+                                            .into_any()
+                                        } else if firebase_enabled.get() {
+                                            view! {
+                                                <div class="border-b border-zinc-800/80 px-4 py-4">
+                                                    <div class="text-sm font-semibold text-zinc-100">
+                                                        "Welcome to API BOT"
+                                                    </div>
+                                                    <p class="mt-1 text-xs leading-relaxed text-zinc-400">
+                                                        "Sign in to save and resume sessions across devices."
+                                                    </p>
+                                                </div>
+                                                <div class="p-2">
+                                                    <button
+                                                        type="button"
+                                                        role="menuitem"
+                                                        class="group w-full min-h-[56px] inline-flex items-center gap-3 rounded-xl px-3 text-left text-sm font-medium text-zinc-100 transition-colors hover:bg-zinc-800/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/70"
+                                                        on:click=move |_| {
+                                                            auth_menu_open.set(false);
+                                                            on_signin.run(());
+                                                        }
+                                                    >
+                                                        <span class="h-9 w-9 shrink-0 inline-flex items-center justify-center rounded-xl border border-indigo-500/30 bg-indigo-500/10 text-sm font-bold text-indigo-200">
+                                                            "G"
+                                                        </span>
+                                                        <span class="flex-1">
+                                                            <span class="block">"Continue with Google"</span>
+                                                            <span class="mt-0.5 block text-[11px] font-normal text-zinc-500">
+                                                                "Secure sign-in with your Google account"
+                                                            </span>
+                                                        </span>
+                                                        <span aria-hidden="true" class="text-zinc-500 transition-colors group-hover:text-indigo-300">
+                                                            "→"
+                                                        </span>
+                                                    </button>
+                                                </div>
+                                            }
+                                            .into_any()
+                                        } else {
+                                            view! {
+                                                <div class="flex items-start gap-3 px-4 py-4">
+                                                    <span class="h-9 w-9 shrink-0 inline-flex items-center justify-center rounded-xl border border-amber-400/20 bg-amber-400/10 text-amber-300">
+                                                        <span aria-hidden="true">"i"</span>
+                                                    </span>
+                                                    <div class="min-w-0">
+                                                        <div class="text-sm font-semibold text-zinc-100">
+                                                            "Guest mode"
+                                                        </div>
+                                                        <p class="mt-1 text-xs leading-relaxed text-zinc-400">
+                                                            "Firebase is not configured, so Google sign-in is unavailable. Your chat remains available without an account."
+                                                        </p>
+                                                    </div>
+                                                </div>
+                                            }
+                                            .into_any()
+                                        }
+                                    }}
+                                </div>
+                            </Show>
+                        </div>
+                    </div>
                 </div>
             </div>
 
