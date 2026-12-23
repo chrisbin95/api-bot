@@ -1,0 +1,22 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /users/{userId}/sessions/{sessionId} {
+      allow read, delete: if request.auth != null && request.auth.uid == userId;
+
+      allow create, update: if request.auth != null
+        && request.auth.uid == userId
+        && request.resource.data.session_id is string
+        && request.resource.data.title is string
+        && request.resource.data.keywords is list
+        && request.resource.data.absolute_summary is string
+        && request.resource.data.absolute_summary.size() <= 1500
+        && request.resource.data.recent_turns is list
+        && request.resource.data.recent_turns.size() <= 4;
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

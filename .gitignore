@@ -1,0 +1,7 @@
+/target
+/dist
+/.vercel
+/.env
+/.env.local
+/firebase-config.js
+**/*.rs.bk
