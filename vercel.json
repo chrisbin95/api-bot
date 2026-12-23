@@ -1,6 +1,6 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "buildCommand": "rustup target add wasm32-unknown-unknown && if ! command -v trunk >/dev/null 2>&1; then curl -sSfL https://github.com/trunk-rs/trunk/releases/download/v0.22.2/trunk-x86_64-unknown-linux-gnu.tar.gz | tar -xzf - -C /tmp && chmod +x /tmp/trunk && export PATH=\"/tmp:$PATH\"; fi && trunk build --release",
+  "buildCommand": "rustup target add wasm32-unknown-unknown && cargo install trunk --version 0.21.14 --locked --force --root /tmp/api-bot-trunk && /tmp/api-bot-trunk/bin/trunk build --release",
   "outputDirectory": "dist",
   "functions": {
     "api/*.rs": {
