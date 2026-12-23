@@ -1,6 +1,6 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "buildCommand": "rustup target add wasm32-unknown-unknown && cargo install trunk --version 0.21.14 --locked --force --root /tmp/api-bot-trunk && /tmp/api-bot-trunk/bin/trunk build --release",
+  "buildCommand": "rustup target add wasm32-unknown-unknown && cargo install trunk --version 0.21.14 --locked --force --root /tmp/api-bot-trunk && cd .. && /tmp/api-bot-trunk/bin/trunk build --release --dist frontend/dist",
   "outputDirectory": "dist",
   "functions": {
     "api/*.rs": {
